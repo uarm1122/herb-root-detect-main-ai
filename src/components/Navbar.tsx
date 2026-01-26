@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Leaf, Home, BookOpen, Users } from 'lucide-react';
+import { Leaf, Home, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export const Navbar: React.FC = () => {
@@ -9,7 +9,6 @@ export const Navbar: React.FC = () => {
   const navItems = [
     { path: '/', label: 'หน้าหลัก', icon: Home },
     { path: '/guide', label: 'คู่มือการใช้งาน', icon: BookOpen },
-    { path: '/developer', label: 'ผู้พัฒนา', icon: Users },
   ];
 
   return (
@@ -19,7 +18,7 @@ export const Navbar: React.FC = () => {
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-2 text-primary font-bold text-xl">
             <Leaf className="h-8 w-8" />
-            <span>ระบบจำแนกพืชสมุนไพรชนิดราก/เหง้า</span>
+            <span>ระบบจำแนกพืชสมุนไพรที่ใช้รากหรือเหง้า รักษาโรค</span>
           </Link>
 
           {/* Navigation Links */}

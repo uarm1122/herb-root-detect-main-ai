@@ -7,7 +7,17 @@ import { componentTagger } from "lovable-tagger";
 export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
-    port: 8080,
+    port: 5173,
+    strictPort: true,
+    // Proxy สำหรับ PHP API (แก้ปัญหา CORS)
+    proxy: {
+      '/api': {
+        target: 'http://herb-root-detect-main.test',
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/api/, '/api'),
+      }
+    }
   },
   plugins: [
     react(),

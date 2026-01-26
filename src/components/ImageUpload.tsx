@@ -1,5 +1,5 @@
-import React, { useCallback, useState } from 'react';
-import { Upload, Camera, X, Sparkles } from 'lucide-react';
+import React, { useCallback, useState, useRef } from 'react';
+import { Upload, Camera, X, Sparkles, Video, VideoOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import uploadIcon from '@/assets/upload-icon.png';
@@ -11,8 +11,13 @@ interface ImageUploadProps {
 
 export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }) => {
   const [dragActive, setDragActive] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [previewSize, setPreviewSize] = useState<{ width: number; height: number } | null>(null);
+  const [showCamera, setShowCamera] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -28,21 +33,31 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-
+    
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       handleFile(e.dataTransfer.files[0]);
     }
   }, []);
 
   const handleFile = (file: File) => {
-    if (file && file.type.substr(0, 5) === "image") {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-      setSelectedFile(file);
+    if (!file || file.type.substr(0, 5) !== "image") {
+      return;
     }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const img = new Image();
+      img.onload = () => {
+        const naturalWidth = img.naturalWidth || img.width;
+        const naturalHeight = img.naturalHeight || img.height;
+
+        setPreview(reader.result as string);
+        setPreviewSize({ width: naturalWidth, height: naturalHeight });
+        setSelectedFile(file);
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -54,12 +69,71 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
 
   const clearPreview = () => {
     setPreview(null);
+    setPreviewSize(null);
     setSelectedFile(null);
+    setShowCamera(false);
+    stopCamera();
   };
 
   const handleAnalyze = () => {
     if (selectedFile && preview) {
       onAnalyze(selectedFile, preview);
+    }
+  };
+
+  const startCamera = async () => {
+    try {
+      const mediaStream = await navigator.mediaDevices.getUserMedia({ 
+        video: { 
+          facingMode: 'environment', // ใช้กล้องหลัง
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        } 
+      });
+      setStream(mediaStream);
+      if (videoRef.current) {
+        videoRef.current.srcObject = mediaStream;
+      }
+      setShowCamera(true);
+    } catch (error) {
+      console.error('ไม่สามารถเข้าถึงกล้องได้:', error);
+      alert('ไม่สามารถเข้าถึงกล้องได้ กรุณาตรวจสอบการอนุญาต');
+    }
+  };
+
+  const stopCamera = () => {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      setStream(null);
+    }
+    setShowCamera(false);
+  };
+
+  const capturePhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      const context = canvas.getContext('2d');
+
+      if (context) {
+        // ตั้งค่าขนาด canvas ให้ตรงกับ video
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        
+        // วาดภาพจาก video ลงบน canvas
+        context.drawImage(video, 0, 0);
+        
+        canvas.toBlob((blob) => {
+          if (blob) {
+            const capturedFile = new File([blob], 'camera-photo.jpg', { type: 'image/jpeg' });
+            const previewUrl = canvas.toDataURL('image/jpeg', 0.9);
+            setSelectedFile(capturedFile);
+            setPreview(previewUrl);
+            setPreviewSize({ width: canvas.width, height: canvas.height });
+            stopCamera();
+          }
+        }, 'image/jpeg', 0.9);
+      }
     }
   };
 
@@ -78,31 +152,69 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
       >
         {preview ? (
           <div className="relative">
-            <img
-              src={preview}
-              alt="Preview"
+            <div className="relative">
+              <img
+                src={preview}
+                alt="Preview"
+                className="w-full h-64 object-contain rounded-lg bg-background"
+              />
+              {/* แสดงขนาดรูปภาพ */}
+              <div className="absolute top-2 left-2 bg-black/70 text-white px-2 py-1 rounded text-xs font-mono">
+                {previewSize ? `${previewSize.width}×${previewSize.height} px` : ''}
+              </div>
+              <Button
+                variant="destructive"
+                size="icon"
+                className="absolute top-2 right-2"
+                onClick={clearPreview}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            {selectedFile && (
+              <div className="mt-4 text-center">
+                <p className="text-sm text-muted-foreground mb-3">
+                  ระบบจะปรับขนาดรูปภาพให้ตรงกับที่โมเดลต้องการอัตโนมัติ
+                </p>
+                <Button
+                  variant="hero"
+                  size="lg"
+                  onClick={handleAnalyze}
+                  disabled={isLoading}
+                >
+                  <Sparkles className="mr-2 h-5 w-5" />
+                  {isLoading ? 'กำลังประมวลผล...' : 'ประมวลผลภาพ'}
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : showCamera ? (
+          <div className="relative">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
               className="w-full h-64 object-cover rounded-lg"
             />
-            <Button
-              variant="destructive"
-              size="icon"
-              className="absolute top-2 right-2"
-              onClick={clearPreview}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-            {selectedFile && (
+            <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-2">
+              <Button
+                variant="destructive"
+                size="lg"
+                onClick={stopCamera}
+              >
+                <VideoOff className="mr-2 h-5 w-5" />
+                ปิดกล้อง
+              </Button>
               <Button
                 variant="hero"
                 size="lg"
-                className="absolute bottom-4 left-1/2 transform -translate-x-1/2"
-                onClick={handleAnalyze}
-                disabled={isLoading}
+                onClick={capturePhoto}
               >
-                <Sparkles className="mr-2 h-5 w-5" />
-                {isLoading ? 'กำลังประมวลผล...' : 'ประมวลผลภาพ'}
+                <Camera className="mr-2 h-5 w-5" />
+                ถ่ายภาพ
               </Button>
-            )}
+            </div>
+            <canvas ref={canvasRef} className="hidden" />
           </div>
         ) : (
           <div className="text-center">
@@ -113,7 +225,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
               อัพโหลดรูปภาพราก/เหง้าสมุนไพร
             </h3>
             <p className="text-muted-foreground mb-4">
-              ลากและวางไฟล์รูปภาพ หรือคลิกเพื่อเลือกไฟล์
+              ลากและวางไฟล์รูปภาพ หรือคลิกเพื่อเลือกไฟล์ หรือถ่ายภาพใหม่<br />
+              <span className="text-xs">ระบบจะจัดการปรับขนาดและจัดรูปภาพให้เหมาะกับโมเดลให้อัตโนมัติ</span>
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <label htmlFor="file-upload">
@@ -124,6 +237,14 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
                   </span>
                 </Button>
               </label>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={startCamera}
+              >
+                <Camera className="mr-2 h-5 w-5" />
+                ถ่ายภาพ
+              </Button>
               <input
                 id="file-upload"
                 type="file"
@@ -133,7 +254,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
               />
             </div>
             <p className="text-xs text-muted-foreground mt-3">
-              รองรับไฟล์: JPG, PNG, WebP (ขนาดไม่เกิน 10MB)
+              รองรับไฟล์: JPG, PNG, WebP หรือถ่ายภาพใหม่ (ขนาดไม่เกิน 10MB)<br />
+              ระบบจะปรับขนาดรูปภาพให้เหมาะสมตามการตั้งค่าของโมเดล Edge Impulse
             </p>
           </div>
         )}

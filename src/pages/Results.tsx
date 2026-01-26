@@ -1,6 +1,5 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PlantResult } from '@/components/PlantResult';
 import { Navbar } from '@/components/Navbar';
@@ -25,17 +24,6 @@ const Results = () => {
       <Navbar />
       
       <div className="container mx-auto px-4 py-8">
-        <div className="mb-6">
-          <Button 
-            variant="outline" 
-            onClick={() => navigate('/')}
-            className="flex items-center gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            กลับหน้าหลัก
-          </Button>
-        </div>
-        
         <PlantResult 
           result={state.result} 
           image={state.image} 
@@ -44,8 +32,8 @@ const Results = () => {
         <div className="text-center mt-8">
           <Button 
             variant="hero" 
-            onClick={() => navigate('/')}
             size="lg"
+            onClick={() => navigate('/')}
           >
             วิเคราะห์ภาพใหม่
           </Button>

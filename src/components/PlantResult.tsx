@@ -1,16 +1,21 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Leaf, Info, Beaker, Heart } from 'lucide-react';
+import { Leaf, Book, Info, Heart, Image as ImageIcon, Sprout } from 'lucide-react';
 
 interface PlantData {
+  id: string;
   name: string;
+  commonName: string;
+  alternativeNames: string[];
   scientificName: string;
-  confidence: number;
-  description: string;
+  image: string;
+  generalCharacteristics: string;
+  rootRhizomeProperties: string;
   properties: string[];
   usage: string[];
   warnings?: string[];
+  confidence: number;
 }
 
 interface PlantResultProps {
@@ -19,20 +24,32 @@ interface PlantResultProps {
 }
 
 export const PlantResult: React.FC<PlantResultProps> = ({ result, image }) => {
+  // ตรวจสอบและให้ค่า default สำหรับ arrays
+  const alternativeNames = Array.isArray(result.alternativeNames) ? result.alternativeNames : [];
+  const properties = Array.isArray(result.properties) ? result.properties : [];
+  const usage = Array.isArray(result.usage) ? result.usage : [];
+  const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+  
+  // Debug: log ข้อมูลที่ได้รับ
+  console.log('🔍 PlantResult - Received data:', {
+    commonName: result.commonName,
+    alternativeNames: result.alternativeNames,
+    generalCharacteristics: result.generalCharacteristics,
+    hasCommonName: !!result.commonName,
+    hasAlternativeNames: Array.isArray(result.alternativeNames) && result.alternativeNames.length > 0,
+    hasGeneralCharacteristics: !!result.generalCharacteristics,
+    fullResult: result
+  });
+  
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6">
-      {/* Main Result Card */}
-      <Card className="bg-gradient-card shadow-glow">
-        <CardHeader className="text-center">
-          <div className="flex items-center justify-center mb-2">
-            <Leaf className="h-8 w-8 text-primary mr-2" />
-            <CardTitle className="text-2xl font-bold text-foreground">
-              ผลการวิเคราะห์
-            </CardTitle>
-          </div>
-          <Badge variant="secondary" className="text-lg px-4 py-2 mx-auto">
-            ความแม่นยำ: {(result.confidence * 100).toFixed(1)}%
-          </Badge>
+    <div className="max-w-4xl mx-auto space-y-6 p-4">
+      {/* Analysis Result Card */}
+      <Card className="shadow-lg border-0">
+        <CardHeader className="text-center pb-4">
+          <CardTitle className="flex items-center justify-center text-primary text-xl">
+            <Leaf className="h-5 w-5 mr-2" />
+            ผลการวิเคราะห์
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {image && (
@@ -40,89 +57,169 @@ export const PlantResult: React.FC<PlantResultProps> = ({ result, image }) => {
               <img
                 src={image}
                 alt="อินพุตรูปภาพ"
-                className="w-48 h-48 object-cover rounded-lg shadow-soft"
+                className="w-48 h-48 object-cover rounded-lg shadow-md"
               />
             </div>
           )}
-          
-          <div className="text-center space-y-2">
+
+          <div className="text-center space-y-3">
             <h2 className="text-3xl font-bold text-primary">
               {result.name}
             </h2>
             <p className="text-lg text-muted-foreground italic">
               {result.scientificName}
             </p>
-            <p className="text-foreground leading-relaxed">
-              {result.description}
-            </p>
+            <div className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium">
+              <span>ความแม่นยำ:</span>
+              <span className="font-bold">{(result.confidence * 100).toFixed(1)}%</span>
+            </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Properties and Usage Grid */}
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Medicinal Properties */}
-        <Card className="shadow-soft">
-          <CardHeader>
-            <CardTitle className="flex items-center text-primary">
-              <Beaker className="h-5 w-5 mr-2" />
-              สรรพคุณทางยา
+      {/* Plant Information Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Common Name & Alternative Names */}
+        <Card className="shadow-lg border-0">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center text-primary text-xl">
+              <Info className="h-5 w-5 mr-2" />
+              ข้อมูลทั่วไป
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {result.properties.map((property, index) => (
-                <div key={index} className="flex items-start space-x-2">
-                  <div className="w-2 h-2 bg-primary rounded-full mt-2 flex-shrink-0"></div>
-                  <span className="text-foreground">{property}</span>
-                </div>
-              ))}
+          <CardContent className="space-y-3">
+            <div>
+              <h4 className="font-semibold text-sm text-muted-foreground mb-1">ชื่อสามัญ:</h4>
+              <p className="text-foreground">
+                {result.commonName && result.commonName.trim() !== '' ? result.commonName : 'ไม่มีข้อมูล'}
+              </p>
+            </div>
+            <div>
+              <h4 className="font-semibold text-sm text-muted-foreground mb-1">ชื่ออื่นๆ:</h4>
+              <div className="flex flex-wrap gap-2">
+                {alternativeNames.length > 0 ? (
+                  alternativeNames.map((name, index) => (
+                  <Badge key={index} variant="outline" className="text-xs">
+                    {name}
+                  </Badge>
+                  ))
+                ) : (
+                  <span className="text-muted-foreground text-sm">ไม่มีข้อมูล</span>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Usage Instructions */}
-        <Card className="shadow-soft">
-          <CardHeader>
-            <CardTitle className="flex items-center text-primary">
-              <Heart className="h-5 w-5 mr-2" />
-              วิธีการใช้
+        {/* General Characteristics */}
+        <Card className="shadow-lg border-0">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center text-primary text-xl">
+              <Sprout className="h-5 w-5 mr-2" />
+              ลักษณะทั่วไป
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2">
-              {result.usage.map((use, index) => (
-                <div key={index} className="flex items-start space-x-2">
-                  <div className="w-2 h-2 bg-accent rounded-full mt-2 flex-shrink-0"></div>
-                  <span className="text-foreground">{use}</span>
-                </div>
-              ))}
-            </div>
+            <p className="text-foreground text-sm leading-relaxed">
+              {result.generalCharacteristics && result.generalCharacteristics.trim() !== '' 
+                ? result.generalCharacteristics 
+                : 'ไม่มีข้อมูล'}
+            </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Warnings */}
-      {result.warnings && result.warnings.length > 0 && (
-        <Card className="border-destructive/20 bg-destructive/5 shadow-soft">
-          <CardHeader>
-            <CardTitle className="flex items-center text-destructive">
-              <Info className="h-5 w-5 mr-2" />
+      {/* Properties Card */}
+      <Card className="shadow-lg border-0">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center text-primary text-xl">
+            <Book className="h-5 w-5 mr-2" />
+            สรรพคุณ
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-3">
+            {properties.length > 0 ? (
+              properties.map((property, index) => (
+              <Badge 
+                key={index} 
+                variant="secondary" 
+                className="bg-green-100 text-green-800 hover:bg-green-200 px-3 py-2 text-sm font-medium rounded-full"
+              >
+                {property}
+              </Badge>
+              ))
+            ) : (
+              <span className="text-muted-foreground text-sm">ไม่มีข้อมูล</span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Usage Card */}
+      <Card className="shadow-lg border-0">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center text-primary text-xl">
+            <Info className="h-5 w-5 mr-2" />
+            วิธีใช้
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className="space-y-3">
+            {usage.length > 0 ? (
+              usage.map((usageItem, index) => (
+              <li key={index} className="flex items-start gap-3">
+                <span className="text-primary text-lg">•</span>
+                  <span className="text-foreground text-base leading-relaxed">{usageItem}</span>
+              </li>
+              ))
+            ) : (
+              <li className="text-muted-foreground text-sm">ไม่มีข้อมูล</li>
+            )}
+          </ul>
+        </CardContent>
+      </Card>
+
+      {/* Warnings and Disclaimer Card */}
+        <Card className="shadow-lg border-0 bg-yellow-50 border-yellow-200">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center text-yellow-700 text-xl">
+              <Heart className="h-5 w-5 mr-2" />
               ข้อควรระวัง
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {result.warnings.map((warning, index) => (
-                <div key={index} className="flex items-start space-x-2">
-                  <div className="w-2 h-2 bg-destructive rounded-full mt-2 flex-shrink-0"></div>
-                  <span className="text-destructive">{warning}</span>
-                </div>
+        <CardContent className="space-y-4">
+          {/* Plant-specific warnings */}
+          {warnings && warnings.length > 0 && (
+            <ul className="space-y-3 text-yellow-700">
+              {warnings.map((warning, index) => (
+                <li key={index} className="flex items-start gap-3">
+                  <span className="text-yellow-600 text-lg">⚠️</span>
+                  <span className="text-base leading-relaxed">{warning}</span>
+                </li>
               ))}
-            </div>
+            </ul>
+          )}
+          
+          {/* Separator */}
+          {(warnings && warnings.length > 0) && (
+            <div className="border-t border-yellow-300 my-4"></div>
+          )}
+          
+          {/* System Disclaimer */}
+          <div className="space-y-3 text-yellow-700">
+            <p className="text-base leading-relaxed font-semibold">
+              ระบบนี้เป็นเครื่องมือช่วยในการจำแนกพืชสมุนไพรเท่านั้น ผลลัพธ์อาจไม่ถูกต้อง 100%
+            </p>
+            <p className="text-base leading-relaxed">
+              ข้อมูลที่ได้ไม่สามารถใช้แทนการวินิจฉัยหรือคำแนะนำจากผู้เชี่ยวชาญทางการแพทย์
+            </p>
+            <p className="text-base leading-relaxed">
+              ผู้ใช้งานควรตรวจสอบข้อมูลเพิ่มเติมและปรึกษาผู้เชี่ยวชาญก่อนนำไปใช้ในการรักษาโรค
+            </p>
+          </div>
           </CardContent>
         </Card>
-      )}
     </div>
   );
 };

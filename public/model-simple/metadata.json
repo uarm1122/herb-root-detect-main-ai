@@ -1,0 +1,11 @@
+{
+  "tfjsVersion": "4.15.0",
+  "tmVersion": "2.4.10",
+  "packageVersion": "0.8.4-alpha2",
+  "packageName": "@teachablemachine/image",
+  "timeStamp": "2025-01-23T20:46:59.510Z",
+  "userMetadata": {},
+  "modelName": "simple-test-model",
+  "labels": ["ต้นตำแยแมว", "ต้นน้ำนมราชศรี", "ต้นพริกฝรั่ง", "ต้นหูหวาง"],
+  "imageSize": 224
+}
