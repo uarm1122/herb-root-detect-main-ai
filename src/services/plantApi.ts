@@ -22,8 +22,9 @@ export interface PlantApiResponse {
   error?: string;
 }
 
-// ตั้งค่า API base URL (ปรับตาม environment)
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/endpoints';
+// ตั้งค่า API base URL จาก runtime config (public/config.js)
+import { getPlantApiBaseUrl } from '@/config';
+const API_BASE_URL = getPlantApiBaseUrl();
 
 /**
  * ดึงข้อมูลพืชสมุนไพรตาม label จาก Edge Impulse

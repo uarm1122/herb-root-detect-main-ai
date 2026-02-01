@@ -2,10 +2,17 @@
 /**
  * Database Configuration
  * ตั้งค่าการเชื่อมต่อฐานข้อมูล MySQL
+ *
+ * InfinityFree: ใช้ค่าจาก Control Panel → MySQL Databases
+ * - DB_HOST = MySQL Host Name (เช่น sql123.infinityfree.com) ไม่ใช่ localhost หรือ URL ของ phpMyAdmin
+ * - DB_USER = MySQL User Name
+ * - DB_PASS = Account Password (จาก Client Area → Account → Account Password) หรือรหัสของ MySQL user
+ * - DB_NAME = MySQL DB Name
+ * คู่มือเต็ม: ดู INFINITYFREE_DATABASE.md
  */
 
-// ตั้งค่าการเชื่อมต่อฐานข้อมูล
-define('DB_HOST', 'localhost');
+// ตั้งค่าการเชื่อมต่อฐานข้อมูล (InfinityFree: คopi จาก Control Panel → MySQL Databases)
+define('DB_HOST', 'localhost');  // แก้เป็น MySQL Host Name จริง เช่น sqlXXX.infinityfree.com
 define('DB_USER', 'root');
 define('DB_PASS', '');
 define('DB_NAME', 'herbal_plants');

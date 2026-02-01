@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useRef } from 'react';
+import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Upload, Camera, X, Sparkles, Video, VideoOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,8 +16,25 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
   const [previewSize, setPreviewSize] = useState<{ width: number; height: number } | null>(null);
   const [showCamera, setShowCamera] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [isMobile, setIsMobile] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
+  // ตรวจสอบว่าเป็นมือถือหรือไม่
+  useEffect(() => {
+    const checkMobile = () => {
+      const userAgent = navigator.userAgent || navigator.vendor || (window as any).opera;
+      const isMobileDevice = /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(userAgent.toLowerCase());
+      const isMobileScreen = window.innerWidth <= 768;
+      setIsMobile(isMobileDevice || isMobileScreen);
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -83,22 +100,66 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
 
   const startCamera = async () => {
     try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({ 
-        video: { 
-          facingMode: 'environment', // ใช้กล้องหลัง
-          width: { ideal: 1920 },
-          height: { ideal: 1080 }
-        } 
-      });
+      // ตรวจสอบว่า browser รองรับ getUserMedia หรือไม่
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        // ถ้าไม่รองรับ ให้ใช้ input file แทน (สำหรับมือถือบางรุ่น)
+        if (cameraInputRef.current) {
+          cameraInputRef.current.click();
+          return;
+        }
+        throw new Error('เบราว์เซอร์ไม่รองรับการเข้าถึงกล้อง');
+      }
+
+      const constraints: MediaStreamConstraints = {
+        video: {
+          facingMode: facingMode,
+          // สำหรับมือถือ ใช้ขนาดที่เหมาะสม
+          ...(isMobile ? {
+            width: { ideal: 1280, max: 1920 },
+            height: { ideal: 720, max: 1080 }
+          } : {
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          })
+        }
+      };
+
+      const mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
       setStream(mediaStream);
       if (videoRef.current) {
         videoRef.current.srcObject = mediaStream;
+        // รอให้ video พร้อม
+        videoRef.current.onloadedmetadata = () => {
+          if (videoRef.current) {
+            videoRef.current.play();
+          }
+        };
       }
       setShowCamera(true);
-    } catch (error) {
+    } catch (error: any) {
       console.error('ไม่สามารถเข้าถึงกล้องได้:', error);
-      alert('ไม่สามารถเข้าถึงกล้องได้ กรุณาตรวจสอบการอนุญาต');
+      let errorMessage = 'ไม่สามารถเข้าถึงกล้องได้ กรุณาตรวจสอบการอนุญาต';
+      
+      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+        errorMessage = 'กรุณาอนุญาตให้เข้าถึงกล้องในเบราว์เซอร์';
+      } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
+        errorMessage = 'ไม่พบกล้องในอุปกรณ์ กรุณาตรวจสอบว่ามีกล้องติดตั้งอยู่';
+      } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
+        errorMessage = 'กล้องถูกใช้งานโดยแอปอื่นอยู่ กรุณาปิดแอปอื่นก่อน';
+      }
+      
+      alert(errorMessage);
     }
+  };
+
+  const toggleCamera = async () => {
+    const newFacingMode = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(newFacingMode);
+    stopCamera();
+    // รอสักครู่แล้วเปิดกล้องใหม่
+    setTimeout(() => {
+      startCamera();
+    }, 100);
   };
 
   const stopCamera = () => {
@@ -194,24 +255,37 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
               ref={videoRef}
               autoPlay
               playsInline
-              className="w-full h-64 object-cover rounded-lg"
+              muted
+              className={`w-full ${isMobile ? 'h-[60vh] max-h-[500px]' : 'h-64'} object-cover rounded-lg`}
             />
-            <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-2">
+            <div className={`absolute ${isMobile ? 'bottom-6' : 'bottom-4'} left-1/2 transform -translate-x-1/2 flex gap-2 flex-wrap justify-center`}>
               <Button
                 variant="destructive"
-                size="lg"
+                size={isMobile ? "lg" : "lg"}
                 onClick={stopCamera}
+                className={isMobile ? "text-sm px-4" : ""}
               >
-                <VideoOff className="mr-2 h-5 w-5" />
-                ปิดกล้อง
+                <VideoOff className={`${isMobile ? 'mr-1 h-4 w-4' : 'mr-2 h-5 w-5'}`} />
+                {isMobile ? 'ปิด' : 'ปิดกล้อง'}
               </Button>
+              {isMobile && (
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={toggleCamera}
+                  className="text-sm px-4"
+                >
+                  {facingMode === 'environment' ? 'กล้องหน้า' : 'กล้องหลัง'}
+                </Button>
+              )}
               <Button
                 variant="hero"
-                size="lg"
+                size={isMobile ? "lg" : "lg"}
                 onClick={capturePhoto}
+                className={`${isMobile ? 'text-sm px-6' : ''} rounded-full`}
               >
-                <Camera className="mr-2 h-5 w-5" />
-                ถ่ายภาพ
+                <Camera className={`${isMobile ? 'mr-1 h-5 w-5' : 'mr-2 h-5 w-5'}`} />
+                {isMobile ? 'ถ่าย' : 'ถ่ายภาพ'}
               </Button>
             </div>
             <canvas ref={canvasRef} className="hidden" />
@@ -237,24 +311,51 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ onAnalyze, isLoading }
                   </span>
                 </Button>
               </label>
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={startCamera}
-              >
-                <Camera className="mr-2 h-5 w-5" />
-                ถ่ายภาพ
-              </Button>
+              {/* สำหรับมือถือ: ใช้ input file กับ capture attribute */}
+              {isMobile ? (
+                <label htmlFor="camera-upload">
+                  <Button variant="outline" size="lg" asChild>
+                    <span>
+                      <Camera className="mr-2 h-5 w-5" />
+                      ถ่ายภาพ
+                    </span>
+                  </Button>
+                </label>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={startCamera}
+                >
+                  <Camera className="mr-2 h-5 w-5" />
+                  ถ่ายภาพ
+                </Button>
+              )}
               <input
                 id="file-upload"
+                ref={fileInputRef}
                 type="file"
                 accept="image/*"
+                onChange={handleChange}
+                className="hidden"
+              />
+              <input
+                id="camera-upload"
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
                 onChange={handleChange}
                 className="hidden"
               />
             </div>
             <p className="text-xs text-muted-foreground mt-3">
               รองรับไฟล์: JPG, PNG, WebP หรือถ่ายภาพใหม่ (ขนาดไม่เกิน 10MB)<br />
+              {isMobile && (
+                <span className="block mt-1">
+                  📱 บนมือถือ: คลิก "ถ่ายภาพ" เพื่อเปิดกล้องโดยตรง หรือใช้ปุ่ม "ถ่ายภาพ" เพื่อเปิดกล้องแบบ Live View
+                </span>
+              )}
               ระบบจะปรับขนาดรูปภาพให้เหมาะสมตามการตั้งค่าของโมเดล Edge Impulse
             </p>
           </div>

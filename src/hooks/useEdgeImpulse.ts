@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { classifyImageWithApi, getProjectInfo, type EdgeImpulseApiConfig } from '@/services/edgeImpulseApi';
+import { getRuntimeConfig } from '@/config';
 
 const formatConfidence = (value: number) =>
   Number.isFinite(value) ? Number(value.toFixed(4)) : 0;
@@ -10,10 +11,11 @@ export interface ClassificationResult {
   allPredictions: Array<{ label: string; confidence: number }>;
 }
 
-// Get Edge Impulse API configuration from environment variables
+// Get Edge Impulse API configuration from runtime config (public/config.js)
 const getApiConfig = (): EdgeImpulseApiConfig => {
-  const apiKey = import.meta.env.VITE_EDGE_IMPULSE_API_KEY;
-  const projectId = import.meta.env.VITE_EDGE_IMPULSE_PROJECT_ID;
+  const runtimeConfig = getRuntimeConfig();
+  const apiKey = runtimeConfig.API_KEY;
+  const projectId = runtimeConfig.PROJECT_ID;
 
   console.log('[EdgeImpulse] Environment variables check:', {
     hasApiKey: !!apiKey,
@@ -26,7 +28,7 @@ const getApiConfig = (): EdgeImpulseApiConfig => {
     const errorMsg = `Edge Impulse API configuration missing. 
 API Key: ${apiKey ? '✓' : '✗'} 
 Project ID: ${projectId ? '✓' : '✗'}
-Please set VITE_EDGE_IMPULSE_API_KEY and VITE_EDGE_IMPULSE_PROJECT_ID in your .env file and restart the dev server.`;
+Please set API_KEY and PROJECT_ID in public/config.js (window.EDGE_IMPULSE_CONFIG) and restart the dev server.`;
     throw new Error(errorMsg);
   }
 

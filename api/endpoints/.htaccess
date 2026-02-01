@@ -1,0 +1,6 @@
+# ส่ง OPTIONS (preflight) ไปที่ cors.php เพื่อให้ CORS ทำงาน
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_METHOD} OPTIONS
+    RewriteRule ^(.*)$ ../cors.php [L]
+</IfModule>

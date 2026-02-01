@@ -1,21 +1,18 @@
 # Apache configuration for PHP API
-# เปิดใช้งาน mod_rewrite และ mod_headers
+# CORS: ส่ง OPTIONS ไปที่ cors.php เพื่อให้ PHP ส่ง header (โฮสต์ที่ mod_headers ไม่ทำงาน)
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /api/
-    
-    # Handle CORS preflight requests
     RewriteCond %{REQUEST_METHOD} OPTIONS
-    RewriteRule ^(.*)$ $1 [R=200,L]
+    RewriteRule ^(.*)$ cors.php [L]
 </IfModule>
 
 <IfModule mod_headers.c>
-    # Enable CORS
-    Header set Access-Control-Allow-Origin "*"
-    Header set Access-Control-Allow-Methods "GET, POST, OPTIONS"
-    Header set Access-Control-Allow-Headers "Content-Type, Authorization"
-    Header set Access-Control-Max-Age "3600"
+    Header always set Access-Control-Allow-Origin "*"
+    Header always set Access-Control-Allow-Methods "GET, POST, OPTIONS"
+    Header always set Access-Control-Allow-Headers "Content-Type, Authorization, X-Requested-With, Accept"
+    Header always set Access-Control-Max-Age "86400"
 </IfModule>
 
 # PHP settings

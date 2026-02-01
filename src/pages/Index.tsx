@@ -10,6 +10,9 @@ import { getPlantByLabel } from '@/services/plantApi';
 import { useToast } from '@/hooks/use-toast';
 import heroImage from '@/assets/hero-herbs.jpg';
 
+// ถ้าความมั่นใจต่ำกว่าเกณฑ์ (รูปไม่ใช่พืชสมุนไพร เช่น รูปสัตว์ อุปกรณ์) ให้บอกว่าไม่มีในฐานข้อมูล
+const MIN_CONFIDENCE_THRESHOLD = 0.5;
+
 const Index = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -32,6 +35,16 @@ const Index = () => {
       // Classify the image
       const classification = await classifyImage(file);
       console.log('📊 Classification result:', classification);
+
+      // รูปไม่ตรงกับพืชสมุนไพรในระบบ (ความมั่นใจต่ำ เช่น รูปสัตว์ อุปกรณ์) → บอกว่าไม่มีในฐานข้อมูล
+      if (classification.confidence < MIN_CONFIDENCE_THRESHOLD) {
+        toast({
+          title: "ไม่มีในฐานข้อมูล",
+          description: "ไม่มั่นใจว่ารูปนี้เป็นพืชสมุนไพรในระบบ กรุณาอัพโหลดรูปรากหรือเหง้าพืชสมุนไพร",
+          variant: "destructive"
+        });
+        return;
+      }
       
       // ดึงข้อมูลพืชสมุนไพรจาก PHP API เท่านั้น
       let plantData;
@@ -101,14 +114,15 @@ const Index = () => {
           description: `พบ${plantData.name} ด้วยความแม่นยำ ${(classification.confidence * 100).toFixed(1)}%`
         });
       } else {
+        // ประมวลผลแล้ว แต่ผลลัพธ์ (label) ไม่มีในฐานข้อมูล
         console.warn('⚠️ No plant data found for label:', classification.label);
         if (labels?.length) {
           console.log('🔍 Available labels in model:', labels);
         }
         
         toast({
-          title: "ไม่พบข้อมูล",
-          description: `ไม่พบข้อมูลพืชสมุนไพรในฐานข้อมูล (${classification.label}) กรุณาตรวจสอบการตั้งค่า PHP API หรือติดต่อผู้ดูแลระบบ`,
+          title: "ไม่มีในฐานข้อมูล",
+          description: `ผลการวิเคราะห์คือ "${classification.label}" แต่ไม่พบข้อมูลนี้ในฐานข้อมูลพืชสมุนไพร`,
           variant: "destructive"
         });
       }

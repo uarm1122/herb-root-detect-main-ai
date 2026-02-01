@@ -1,24 +1,44 @@
 <?php
-/**
- * API Endpoint: ดึงข้อมูลพืชสมุนไพร
- * GET /api/endpoints/get_plant.php?label=ต้นตำแยแมว
- * หรือ
- * GET /api/endpoints/get_plant.php?id=ton-tam-ya-yae-maew
- */
+// ปิด error display เพื่อไม่ให้มี HTML output
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);
+error_reporting(E_ALL);
 
-header('Content-Type: application/json; charset=utf-8');
+// ตั้งค่า CORS headers ทันที
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+header('Access-Control-Max-Age: 86400');
+header('Content-Type: application/json; charset=utf-8');
 
 // Handle preflight request
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
-    exit();
+    header('Content-Length: 0');
+    exit(0);
 }
 
-require_once __DIR__ . '/../config/database.php';
+// Error handler เพื่อให้แน่ใจว่าส่ง JSON เสมอ
+function jsonError($message, $code = 500) {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode([
+        'success' => false,
+        'error' => $message
+    ], JSON_UNESCAPED_UNICODE);
+    exit(0);
+}
 
+// Set error handler
+set_error_handler(function($errno, $errstr, $errfile, $errline) {
+    jsonError("PHP Error: $errstr", 500);
+});
+
+set_exception_handler(function($exception) {
+    jsonError("Exception: " . $exception->getMessage(), 500);
+});
+
+require_once __DIR__ . '/../config/database.php';
 try {
     $db = getDatabaseConnection();
     
@@ -94,27 +114,28 @@ try {
     }
     
     if (!$plant) {
+        // ดึงรายการ label ที่ใช้ได้เพื่อแสดงในข้อความช่วยเหลือ
+        $validLabels = [];
+        $labelsRes = $db->query("SELECT label FROM label_mapping ORDER BY label");
+        if ($labelsRes) {
+            while ($row = $labelsRes->fetch_assoc()) {
+                $validLabels[] = $row['label'];
+            }
+        }
+        $searchTerm = $label ?: $id;
         http_response_code(404);
         echo json_encode([
             'success' => false,
-            'error' => 'ไม่พบข้อมูลพืชสมุนไพร'
+            'error' => 'ไม่พบข้อมูลพืชสมุนไพร',
+            'message' => "ไม่พบสำหรับ label หรือ id: \"{$searchTerm}\". ต้องตรงกับชื่อในระบบ",
+            'validLabels' => $validLabels
         ], JSON_UNESCAPED_UNICODE);
         exit();
     }
     
-    // Debug: log ข้อมูลดิบจากฐานข้อมูล
-    error_log("Raw plant data from DB: " . json_encode([
-        'id' => $plant['id'],
-        'name' => $plant['name'],
-        'common_name' => $plant['common_name'],
-        'alternative_names_raw' => $plant['alternative_names'],
-        'general_characteristics' => $plant['general_characteristics']
-    ], JSON_UNESCAPED_UNICODE));
-    
     // แปลง JSON strings เป็น arrays
     $alternativeNamesDecoded = json_decode($plant['alternative_names'], true);
     if (json_last_error() !== JSON_ERROR_NONE) {
-        error_log("JSON decode error for alternative_names: " . json_last_error_msg());
         $alternativeNamesDecoded = [];
     }
     $plant['alternative_names'] = is_array($alternativeNamesDecoded) ? $alternativeNamesDecoded : [];
@@ -123,14 +144,7 @@ try {
     $plant['usage'] = json_decode($plant['usage'], true) ?: [];
     $plant['warnings'] = json_decode($plant['warnings'], true) ?: [];
     
-    // Debug: log ข้อมูลหลัง decode
-    error_log("Decoded plant data: " . json_encode([
-        'common_name' => $plant['common_name'],
-        'alternative_names' => $plant['alternative_names'],
-        'general_characteristics' => $plant['general_characteristics']
-    ], JSON_UNESCAPED_UNICODE));
-    
-    // แปลง field names จาก snake_case เป็น camelCase เพื่อให้ตรงกับ Frontend
+    // แปลง field names จาก snake_case เป็น camelCase
     $response = [
         'id' => $plant['id'] ?? '',
         'name' => $plant['name'] ?? '',
@@ -144,9 +158,7 @@ try {
         'warnings' => is_array($plant['warnings']) && count($plant['warnings']) > 0 ? $plant['warnings'] : []
     ];
     
-    // Debug: log response ที่จะส่งกลับ
-    error_log("Final response: " . json_encode($response, JSON_UNESCAPED_UNICODE));
-    
+    header('Content-Type: application/json; charset=utf-8');
     echo json_encode([
         'success' => true,
         'data' => $response
@@ -154,6 +166,7 @@ try {
     
 } catch (Exception $e) {
     http_response_code(500);
+    header('Content-Type: application/json; charset=utf-8');
     echo json_encode([
         'success' => false,
         'error' => $e->getMessage()
